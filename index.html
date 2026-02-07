@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tech–Design Spectrum</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+  <style>
+    body{
+      margin:0;
+      background:#0a0f1f;
+      display:grid;
+      place-items:center;
+      min-height:100vh;
+      font-family:"Noto Sans TC",system-ui,Segoe UI,sans-serif;
+    }
+    #canvas-container{
+      width:min(1200px,92vw);
+      box-shadow:0 20px 50px rgba(0,0,0,.45);
+      border:1px solid rgba(58,242,255,.25);
+      background:#0e1428;
+    }
+    canvas{display:block;width:100% !important;height:auto !important;}
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <script>
+    let params = {
+      bandCount: 8,
+      waveAmp: 30,
+      waveSpeed: 1.2,
+      spectrumThickness: 8,
+      grain: 8,
+      colors: ['#2af2ff','#6a9bcc','#7c5cff','#ff58c8']
+    };
+    let leftLabels = ['技術教學','運算思維','積木教學','感測器使用'];
+    let rightLabels = ['設計思考','需求分析','人機協作','問題定義'];
+    let stepImages = [];
+
+    function preload(){
+      stepImages[0]=loadImage('stepA.png');
+      stepImages[1]=loadImage('stepB.jpeg');
+      stepImages[2]=loadImage('stepC.png');
+    }
+
+    function setup(){
+      let canvas = createCanvas(1280, 720);
+      canvas.parent('canvas-container');
+      textFont('Noto Sans TC');
+      frameRate(60);
+      background(10,15,31);
+    }
+
+    function draw(){
+      background(10,15,31,30);
+      drawPosterFrame();
+      drawBands();
+      drawSpectrum();
+      drawLabels();
+      drawSteps();
+      drawGrain();
+    }
+
+    function drawPosterFrame(){
+      noStroke();
+      fill(14,20,40,230);
+      rect(50,40,width-100,height-80,20);
+      stroke(58,242,255,80);
+      noFill();
+      rect(50,40,width-100,height-80,20);
+    }
+
+    function drawBands(){
+      let top = height * 0.35;
+      let bandHeight = height * 0.32;
+      let gap = bandHeight / params.bandCount;
+      let t = frameCount * 0.01 * params.waveSpeed;
+      let flow = -(frameCount * 0.8) % 200; // left-to-right drift
+      for (let i=0;i<params.bandCount;i++){
+        let y = top + i*gap;
+        let c = lerpColor(color(params.colors[0]), color(params.colors[3]), i/(params.bandCount-1));
+        stroke(red(c),green(c),blue(c),120);
+        strokeWeight(2);
+        noFill();
+        beginShape();
+        for (let x=100;x<=width-100;x+=8){
+          let x2 = x + flow;
+          let n = noise(x2*0.002, i*0.2, t);
+          let wave = sin(x2*0.01 + i*0.6 + t) * params.waveAmp;
+          let drift = map(n,0,1,-params.waveAmp,params.waveAmp);
+          vertex(x, y + wave + drift);
+        }
+        endShape();
+      }
+    }
+
+    function drawSpectrum(){
+      let y = height * 0.51;
+      let thickness = params.spectrumThickness;
+      noStroke();
+      for (let i=0;i<thickness;i++){
+        let c = lerpColor(color(params.colors[0]), color(params.colors[3]), i/max(1, thickness-1));
+        fill(red(c),green(c),blue(c),200);
+        rect(100, y - thickness/2 + i, width-200, 1, 99);
+      }
+    }
+
+    function drawLabels(){
+      fill(214,230,255);
+      textSize(26);
+      textAlign(LEFT,CENTER);
+      for (let i=0;i<leftLabels.length;i++){
+        text(leftLabels[i], 110, 180 + i*52);
+      }
+      textAlign(RIGHT,CENTER);
+      for (let i=0;i<rightLabels.length;i++){
+        text(rightLabels[i], width-110, 180 + i*52);
+      }
+
+      textSize(20);
+      fill(138,164,214);
+      textAlign(LEFT,CENTER);
+      text('Tech–Design Spectrum', 110, 110);
+      textAlign(RIGHT,CENTER);
+      text('process map', width-110, 110);
+    }
+
+    function drawSteps(){
+      let cycle = (millis() / 1000) % 9; // 9 seconds total
+      let positions = [0.26, 0.52, 0.78];
+      for (let i=0;i<3;i++){
+        let start = i*3;
+        let local = cycle - start;
+        let alpha = 0;
+        let blur = 10;
+        if (local >= 0 && local < 3){
+          if (local < 0.6){
+            alpha = map(local,0,0.6,0,255);
+            blur = map(local,0,0.6,12,0);
+          } else if (local < 2.4){
+            alpha = 255;
+            blur = 0;
+          } else {
+            alpha = map(local,2.4,3,255,0);
+            blur = map(local,2.4,3,0,14);
+          }
+        }
+        if (alpha > 0 && stepImages[i]){
+          let x = lerp(110, width-110, positions[i]);
+          let y = height * 0.52;
+          let size = 160;
+          push();
+          drawingContext.shadowColor = 'rgba(58,242,255,0.25)';
+          drawingContext.shadowBlur = 18;
+          drawingContext.filter = `blur(${blur}px)`;
+          noStroke();
+          fill(12,18,35, alpha);
+          rectMode(CENTER);
+          rect(x, y, size+40, size+40, 14);
+          drawingContext.filter = 'none';
+          pop();
+
+          push();
+          tint(255, alpha);
+          imageMode(CENTER);
+          image(stepImages[i], x, y, size, size);
+          pop();
+        }
+      }
+    }
+
+    function drawGrain(){
+      let g = params.grain;
+      if (g <= 0) return;
+      if (frameCount % 3 !== 0) return;
+      loadPixels();
+      for (let i=0;i<pixels.length;i+=4){
+        let n = random(-g,g);
+        pixels[i] = constrain(pixels[i]+n,0,255);
+        pixels[i+1] = constrain(pixels[i+1]+n,0,255);
+        pixels[i+2] = constrain(pixels[i+2]+n,0,255);
+      }
+      updatePixels();
+    }
+  </script>
+</body>
+</html>
